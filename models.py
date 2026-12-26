@@ -56,3 +56,19 @@ class WDCNN(nn.Module):
         x = self.block5(x)         # → (batch, 64, 3)
         x = self.classifier(x)     # → (batch, num_classes)
         return x
+    def forward_with_features(self, x):
+        """Same as forward, but also returns the 100 features before the last layer (for CORAL)."""
+        x = self.block1(x)
+        x = self.block2(x)
+        x = self.block3(x)
+        x = self.block4(x)
+        x = self.block5(x)                 # → (batch, 64, 3)
+
+        # run the classifier step by step, so we can stop just before the last layer
+        x = self.classifier[0](x)          # Flatten     → (batch, 192)
+        x = self.classifier[1](x)          # Linear      → (batch, 100)
+        x = self.classifier[2](x)          # BatchNorm   → (batch, 100)
+        features = self.classifier[3](x)   # ReLU        → (batch, 100)  ← CORAL uses these
+
+        scores = self.classifier[4](features)   # last Linear → (batch, num_classes)
+        return features, scores
